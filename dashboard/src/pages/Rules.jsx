@@ -1,12 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  BookOpen,
   ToggleLeft,
   ToggleRight,
   RefreshCw,
   Eye,
-  Sliders,
-  CheckCircle2,
   FileCode2,
 } from 'lucide-react';
 import { getRules, getRuleByName, toggleRule } from '../api/client';
@@ -24,7 +21,6 @@ export default function Rules() {
 
   // Drawer state
   const [selectedRule, setSelectedRule] = useState(null);
-  const [drawerLoading, setDrawerLoading] = useState(false);
 
   const fetchRulesData = useCallback(async () => {
     setLoading(true);
@@ -64,14 +60,11 @@ export default function Rules() {
 
   const handleOpenDetail = async (rule) => {
     setSelectedRule(rule);
-    setDrawerLoading(true);
     try {
       const detail = await getRuleByName(rule.name);
       setSelectedRule(detail || rule);
     } catch (err) {
       console.error('Failed to fetch rule YAML:', err);
-    } finally {
-      setDrawerLoading(false);
     }
   };
 
@@ -169,8 +162,8 @@ export default function Rules() {
       {/* Header */}
       <div className="page-header">
         <div>
-          <h1 className="page-title">Detection Rules Manager</h1>
-          <p className="page-subtitle">Configure real-time heuristics, thresholds, and Sigma rules</p>
+          <h1 className="page-title">Detection Rules</h1>
+          <p className="page-subtitle">Review and control the rules that evaluate endpoint telemetry.</p>
         </div>
         <button type="button" className="btn-secondary" onClick={fetchRulesData}>
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />

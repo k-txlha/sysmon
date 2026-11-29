@@ -1,42 +1,49 @@
 import { NavLink } from 'react-router-dom';
 import {
+  Aperture,
   LayoutDashboard,
   Monitor,
   ShieldAlert,
   ScrollText,
-  BookOpen,
+  SlidersHorizontal,
   Settings,
-  Shield,
-  Activity,
-  LogOut,
+  ChevronDown,
+  PanelLeftClose,
+  CircleHelp,
 } from 'lucide-react';
 
 const navItems = [
-  { label: 'Monitoring', section: true },
-  { to: '/', icon: LayoutDashboard, label: 'Overview' },
-  { to: '/devices', icon: Monitor, label: 'Devices' },
-  { to: '/threats', icon: ShieldAlert, label: 'Threats' },
+  { label: 'Workspace', section: true },
+  { to: '/', icon: LayoutDashboard, label: 'Security Overview' },
+  { to: '/devices', icon: Monitor, label: 'Endpoints' },
   { to: '/events', icon: ScrollText, label: 'Events' },
-  { label: 'Management', section: true },
-  { to: '/rules', icon: BookOpen, label: 'Rules' },
-  { to: '/settings', icon: Settings, label: 'Settings' },
+  { to: '/threats', icon: ShieldAlert, label: 'Alerts', badge: '22' },
+  { label: 'Settings', section: true },
+  { to: '/rules', icon: SlidersHorizontal, label: 'Detection rules' },
+  { to: '/settings', icon: Settings, label: 'Development' },
 ];
 
 export default function Sidebar({ onLogout }) {
   return (
     <aside className="sidebar">
-      {/* Brand Header */}
       <div className="sidebar-header">
         <div className="sidebar-logo">
-          <Shield />
+          <Aperture />
         </div>
         <div className="sidebar-brand">
           <span className="sidebar-brand-name">Sysmon</span>
-          <span className="sidebar-brand-tag">Security Platform</span>
         </div>
+        <PanelLeftClose className="sidebar-collapse" size={17} />
       </div>
 
-      {/* Navigation Links */}
+      <div className="environment-card">
+        <span className="environment-card-label">Current workspace</span>
+        <button type="button" className="environment-select">
+          <span><i /> Development</span>
+          <ChevronDown size={14} />
+        </button>
+      </div>
+
       <nav className="sidebar-nav">
         {navItems.map((item, i) =>
           item.section ? (
@@ -54,22 +61,21 @@ export default function Sidebar({ onLogout }) {
             >
               <item.icon />
               <span>{item.label}</span>
+              {item.badge && <span className="nav-badge">{item.badge}</span>}
             </NavLink>
           )
         )}
       </nav>
 
-      {/* Footer */}
       <div className="sidebar-footer">
         <div className="sidebar-footer-info">
-          <span className="dot" />
-          <Activity size={13} />
-          <span>System Operational</span>
+          <span className="system-dot" />
+          <span>System operational</span>
         </div>
-        <button className="sidebar-signout" type="button" onClick={onLogout}>
-          <LogOut size={14} />
-          <span>Sign out</span>
-        </button>
+        <div className="sidebar-footer-links">
+          <button type="button" onClick={onLogout}>Sign out</button>
+          <CircleHelp size={15} />
+        </div>
       </div>
     </aside>
   );

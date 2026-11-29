@@ -4,11 +4,6 @@ import {
   CheckCircle2,
   XCircle,
   RefreshCw,
-  Cpu,
-  HardDrive,
-  Clock,
-  ExternalLink,
-  Shield,
   Activity,
 } from 'lucide-react';
 import { getDevices, getDeviceStats, getDeviceHistory } from '../api/client';
@@ -129,8 +124,8 @@ export default function Devices() {
       {/* Header */}
       <div className="page-header">
         <div>
-          <h1 className="page-title">Device & Asset Inventory</h1>
-          <p className="page-subtitle">Managed endpoint agents and operational status</p>
+          <h1 className="page-title">Endpoint Explorer</h1>
+          <p className="page-subtitle">Browse, monitor, and inspect every enrolled endpoint.</p>
         </div>
         <button type="button" className="btn-secondary" onClick={fetchData}>
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
@@ -165,7 +160,7 @@ export default function Devices() {
       <FilterBar
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Filter by hostname, IP, agent ID..."
+        searchPlaceholder="Search host, IP, or endpoint ID..."
         filters={[
           {
             id: 'status',

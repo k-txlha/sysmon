@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, RotateCcw, Filter } from 'lucide-react';
+import { Search, RotateCcw } from 'lucide-react';
 
 /**
  * Reusable filter toolbar.
