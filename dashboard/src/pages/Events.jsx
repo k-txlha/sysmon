@@ -1,20 +1,17 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  ScrollText,
   Download,
   RefreshCw,
   CheckCircle2,
   XCircle,
-  Search,
-  Filter,
 } from 'lucide-react';
-import { getEvents, getEventStats } from '../api/client';
+import { getEvents } from '../api/client';
 import DataTable from '../components/DataTable';
 import FilterBar from '../components/FilterBar';
+import DetailDrawer from '../components/DetailDrawer';
 
 export default function Events() {
   const [events, setEvents] = useState([]);
-  const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [totalEvents, setTotalEvents] = useState(0);
   const [page, setPage] = useState(1);
@@ -24,6 +21,7 @@ export default function Events() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [logonTypeFilter, setLogonTypeFilter] = useState('');
+  const [selectedEvent, setSelectedEvent] = useState(null);
 
   const fetchEventsData = useCallback(async () => {
     setLoading(true);
@@ -36,15 +34,11 @@ export default function Events() {
       if (logonTypeFilter) params.logon_type = logonTypeFilter;
       if (search) params.username = search;
 
-      const [res, statRes] = await Promise.all([
-        getEvents(params),
-        getEventStats().catch(() => null),
-      ]);
+      const res = await getEvents(params);
 
       const items = Array.isArray(res) ? res : res.events || res.items || [];
       setEvents(items);
       setTotalEvents(res.total ?? items.length);
-      if (statRes) setStats(statRes);
     } catch (err) {
       console.error('Failed to load events:', err);
       setEvents([]);
@@ -93,6 +87,8 @@ export default function Events() {
     link.click();
     document.body.removeChild(link);
   };
+
+  const handleOpenDetail = (event) => setSelectedEvent(event);
 
   const columns = [
     {
@@ -167,8 +163,8 @@ export default function Events() {
       {/* Header */}
       <div className="page-header">
         <div>
-          <h1 className="page-title">Security Event Logs</h1>
-          <p className="page-subtitle">Raw telemetry stream & authentication audits</p>
+          <h1 className="page-title">Event Explorer</h1>
+          <p className="page-subtitle">Search and investigate raw telemetry across the endpoint fleet.</p>
         </div>
         <div className="page-header-actions">
           <button
@@ -190,7 +186,7 @@ export default function Events() {
       <FilterBar
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Filter by username or IP..."
+        searchPlaceholder="Search event, user, process, or source..."
         filters={[
           {
             id: 'status',
@@ -228,6 +224,7 @@ export default function Events() {
         data={events}
         loading={loading}
         emptyMessage="No security events recorded matching criteria."
+        onRowClick={handleOpenDetail}
         pagination={{
           page,
           pageSize,
@@ -235,6 +232,53 @@ export default function Events() {
           onPageChange: setPage,
         }}
       />
+
+      <DetailDrawer
+        isOpen={!!selectedEvent}
+        onClose={() => setSelectedEvent(null)}
+        title={selectedEvent?.process_name || `Event ${selectedEvent?.event_id || ''}`}
+        subtitle={`Event ID: ${selectedEvent?.event_id || 'Unknown'} · Endpoint: ${selectedEvent?.agent_id || 'Unknown'}`}
+        width="720px"
+      >
+        {selectedEvent && (
+          <div className="drawer-content-stack">
+            <div className="info-grid">
+              <div className="info-box">
+                <span className="info-label">Timestamp</span>
+                <span className="info-value font-mono">
+                  {selectedEvent.timestamp ? new Date(selectedEvent.timestamp).toLocaleString() : '—'}
+                </span>
+              </div>
+              <div className="info-box">
+                <span className="info-label">Outcome</span>
+                <span className={`status-badge-pill ${selectedEvent.status === 'SUCCESS' || selectedEvent.status === 0 ? 'success' : 'failure'}`}>
+                  {selectedEvent.status || 'RECORDED'}
+                </span>
+              </div>
+              <div className="info-box">
+                <span className="info-label">User account</span>
+                <span className="info-value">{selectedEvent.username || 'SYSTEM'}</span>
+              </div>
+              <div className="info-box">
+                <span className="info-label">Logon type</span>
+                <span className="info-value">{selectedEvent.logon_type || '—'}</span>
+              </div>
+              <div className="info-box">
+                <span className="info-label">Source IP</span>
+                <code className="info-value">{selectedEvent.source_ip || '127.0.0.1'}</code>
+              </div>
+              <div className="info-box">
+                <span className="info-label">Endpoint</span>
+                <code className="info-value">{selectedEvent.agent_id || '—'}</code>
+              </div>
+            </div>
+            <div className="drawer-section">
+              <h4 className="section-title">Raw event record</h4>
+              <pre className="code-block">{JSON.stringify(selectedEvent, null, 2)}</pre>
+            </div>
+          </div>
+        )}
+      </DetailDrawer>
     </div>
   );
 }

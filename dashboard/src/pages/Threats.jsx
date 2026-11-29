@@ -1,14 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  ShieldAlert,
-  CheckCircle2,
   AlertTriangle,
-  RotateCcw,
   RefreshCw,
   Eye,
   Check,
   Undo2,
-  Clock,
   Terminal,
 } from 'lucide-react';
 import { getAlerts, getAlertById, resolveAlert } from '../api/client';
@@ -31,7 +27,6 @@ export default function Threats() {
 
   // Detail drawer
   const [selectedAlert, setSelectedAlert] = useState(null);
-  const [drawerLoading, setDrawerLoading] = useState(false);
   const [resolvingId, setResolvingId] = useState(null);
 
   const fetchAlertsData = useCallback(async () => {
@@ -83,14 +78,11 @@ export default function Threats() {
 
   const handleOpenDetail = async (alertItem) => {
     setSelectedAlert(alertItem);
-    setDrawerLoading(true);
     try {
       const full = await getAlertById(alertItem.id);
       setSelectedAlert(full || alertItem);
     } catch (err) {
       console.error('Failed to get full alert details:', err);
-    } finally {
-      setDrawerLoading(false);
     }
   };
 
@@ -171,8 +163,8 @@ export default function Threats() {
       {/* Header */}
       <div className="page-header">
         <div>
-          <h1 className="page-title">Threat Management</h1>
-          <p className="page-subtitle">Security detections, incident response, and triage</p>
+          <h1 className="page-title">Alerts</h1>
+          <p className="page-subtitle">Triage detections, review evidence, and resolve incidents.</p>
         </div>
         <button type="button" className="btn-secondary" onClick={fetchAlertsData}>
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />

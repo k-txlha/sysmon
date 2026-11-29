@@ -127,8 +127,8 @@ export default function Settings() {
       {/* Header */}
       <div className="page-header">
         <div>
-          <h1 className="page-title">Platform Settings</h1>
-          <p className="page-subtitle">Agent authentication, notifications, and telemetry health</p>
+          <h1 className="page-title">Development</h1>
+          <p className="page-subtitle">Agent authentication, deployment health, and platform configuration.</p>
         </div>
       </div>
 
