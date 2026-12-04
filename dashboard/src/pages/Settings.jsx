@@ -24,8 +24,8 @@ export default function Settings() {
   const [tokensLoading, setTokensLoading] = useState(true);
   const [newTokenDesc, setNewTokenDesc] = useState('');
   const [generatingToken, setGeneratingToken] = useState(false);
-  const [copiedToken, setCopiedToken] = useState(null);
   const [createdTokenVal, setCreatedTokenVal] = useState(null);
+  const [tokenCopyError, setTokenCopyError] = useState('');
 
   // Health
   const [health, setHealth] = useState(null);
@@ -70,12 +70,23 @@ export default function Settings() {
     fetchHealthData();
   }, [fetchTokenData, fetchHealthData]);
 
+  useEffect(() => {
+    if (!createdTokenVal) return undefined;
+
+    const timeoutId = window.setTimeout(() => {
+      setCreatedTokenVal(null);
+    }, 60000);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [createdTokenVal]);
+
   const handleCreateToken = async (e) => {
     e.preventDefault();
     setGeneratingToken(true);
+    setTokenCopyError('');
     try {
       const res = await createAgentToken(newTokenDesc || 'Endpoint Agent Token');
-      setCreatedTokenVal(res.token || res);
+      setCreatedTokenVal(typeof res === 'object' ? res.token : res);
       setNewTokenDesc('');
       fetchTokenData();
     } catch (err) {
@@ -95,10 +106,15 @@ export default function Settings() {
     }
   };
 
-  const handleCopy = (text) => {
-    navigator.clipboard.writeText(text);
-    setCopiedToken(text);
-    setTimeout(() => setCopiedToken(null), 2500);
+  const handleCopy = async (text) => {
+    setTokenCopyError('');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCreatedTokenVal(null);
+    } catch (err) {
+      console.error('Failed to copy token:', err);
+      setTokenCopyError('The token could not be copied. It will remain visible until copied or the 60-second window expires.');
+    }
   };
 
   const handleSaveWebhooks = (e) => {
@@ -267,14 +283,21 @@ export default function Settings() {
                   <button
                     type="button"
                     className="btn-icon"
-                    onClick={() => handleCopy(typeof createdTokenVal === 'object' ? createdTokenVal.token : createdTokenVal)}
+                    onClick={() => handleCopy(createdTokenVal)}
+                    title="Copy token and hide it"
                   >
-                    {copiedToken ? <Check size={14} className="text-accent-green" /> : <Copy size={14} />}
+                    <Copy size={14} />
                   </button>
                 </div>
-                <code className="token-display">
-                  {typeof createdTokenVal === 'object' ? createdTokenVal.token : createdTokenVal}
-                </code>
+                <div>
+                  <code className="token-display">
+                    {createdTokenVal}
+                  </code>
+                  <p className="text-xs text-secondary mt-2">
+                    Copy this token now. It will disappear after copying and cannot be shown again.
+                  </p>
+                  {tokenCopyError && <p className="auth-error" role="alert">{tokenCopyError}</p>}
+                </div>
               </div>
             )}
 

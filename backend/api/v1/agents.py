@@ -57,8 +57,11 @@ async def list_agents():
 
 
 @router.get("/tokens", status_code=status.HTTP_200_OK, dependencies=[Depends(require_admin)])
-async def list_agent_tokens():
-    """List all active and revoked agent enrollment tokens."""
+async def list_agent_tokens(response: Response):
+    """List all active and revoked agent enrollment tokens (without exposing token values)."""
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
     tokens = await agent_service.list_tokens()
     return {"items": tokens, "total": len(tokens)}
 
@@ -74,8 +77,28 @@ async def create_agent_token(
 ):
     """Provision a new secure enrollment token for an agent."""
     response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
     token_data = await agent_service.generate_token(description=payload.description)
-    return token_data
+    
+    # Mask the token for display purposes - only show first 8 and last 8 chars
+    full_token = token_data.get("token", "")
+    if len(full_token) > 16:
+        masked_token = f"{full_token[:8]}...{full_token[-8:]}"
+    else:
+        masked_token = "***" + ("*" * max(0, len(full_token) - 6))
+    
+    # Return masked token for immediate display, full token only for copy operation
+    return {
+        "token_id": token_data["token_id"],
+        "token": full_token,  # Full token for immediate copying
+        "token_masked": masked_token,  # Masked version for display after timeout
+        "description": token_data["description"],
+        "created_at": token_data["created_at"],
+        "expiration": token_data["expiration"],
+        "token_type": token_data["token_type"],
+        "revoked": token_data["revoked"],
+    }
 
 
 @router.post("/enroll", status_code=status.HTTP_200_OK)

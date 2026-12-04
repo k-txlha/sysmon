@@ -343,8 +343,15 @@ class TestBackendAPI(unittest.TestCase):
         self.assertEqual(create_res.headers["cache-control"], "no-store")
         token_data = create_res.json()
         self.assertIn("token", token_data)
+        self.assertIn("token_masked", token_data)
         token_str = token_data["token"]
+        masked_str = token_data["token_masked"]
+        # Verify masked token format: first 8 chars + ... + last 8 chars
         self.assertTrue(token_str.startswith("sysmon_tok_"))
+        self.assertIn("...", masked_str)
+        self.assertTrue(masked_str.startswith(token_str[:8]))
+        self.assertTrue(masked_str.endswith(token_str[-8:]))
+        
         token_key = AgentService._token_key(token_str)
         with closing(sqlite3.connect(auth_service.database_path)) as connection:
             stored_hash = connection.execute(
@@ -357,9 +364,11 @@ class TestBackendAPI(unittest.TestCase):
         # List tokens
         list_res = self.client.get("/api/v1/agents/tokens")
         self.assertEqual(list_res.status_code, 200)
+        self.assertEqual(list_res.headers["cache-control"], "no-store")
         token_entries = list_res.json()["items"]
         self.assertTrue(token_entries)
         self.assertNotIn("token", token_entries[0])
+        self.assertNotIn("token_masked", token_entries[0])
         self.assertNotIn("token_hash", token_entries[0])
         self.assertNotIn("agent_token", token_entries[0])
         token_ids = [t["id"] for t in token_entries]
@@ -766,6 +775,157 @@ class TestBackendAPI(unittest.TestCase):
             headers={"X-Agent-Token": self.create_agent_credential()},
         )
         self.assertEqual(response.status_code, 400)
+
+    # -----------------------------------------------------------------------
+    # 8. Bootstrap Token Security & Masking
+    # -----------------------------------------------------------------------
+    def test_token_response_includes_masked_field(self):
+        """Verify POST /api/v1/agents/token returns both token and token_masked"""
+        response = self.client.post(
+            "/api/v1/agents/token",
+            json={"description": "Security Test Token"},
+        )
+        
+        self.assertEqual(response.status_code, 201)
+        data = response.json()
+        
+        # Verify required fields
+        self.assertIn("token", data)
+        self.assertIn("token_masked", data)
+        self.assertIn("token_id", data)
+        self.assertIn("description", data)
+        
+        # Verify token format
+        self.assertTrue(data["token"].startswith("sysmon_tok_"))
+        
+        # Verify masked format
+        masked = data["token_masked"]
+        full_token = data["token"]
+        self.assertIn("...", masked)
+        self.assertEqual(masked[:8], full_token[:8])
+        self.assertEqual(masked[-8:], full_token[-8:])
+        self.assertLess(len(masked), len(full_token))
+
+    def test_cache_control_headers_on_token_creation(self):
+        """Verify cache-control headers prevent browser caching of tokens"""
+        response = self.client.post(
+            "/api/v1/agents/token",
+            json={"description": "Security Test"},
+        )
+        
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.headers.get("cache-control"), "no-store")
+        self.assertIn("no-cache", response.headers.get("pragma", ""))
+        
+    def test_cache_control_headers_on_token_list(self):
+        """Verify cache-control headers on list endpoint"""
+        response = self.client.get("/api/v1/agents/tokens")
+        
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers.get("cache-control"), "no-store")
+        self.assertIn("no-cache", response.headers.get("pragma", ""))
+
+    def test_tokens_not_exposed_in_list_response(self):
+        """Verify list endpoint never returns token values or hashes"""
+        # Create a token first
+        create_response = self.client.post(
+            "/api/v1/agents/token",
+            json={"description": "List Endpoint Test"},
+        )
+        created_token = create_response.json()["token"]
+        
+        # List tokens
+        list_response = self.client.get("/api/v1/agents/tokens")
+        self.assertEqual(list_response.status_code, 200)
+        
+        tokens = list_response.json()["items"]
+        self.assertTrue(len(tokens) > 0)
+        
+        # Verify no token or hash in any entry
+        for token_entry in tokens:
+            self.assertNotIn("token", token_entry, 
+                           "List response should not contain plaintext 'token' field")
+            self.assertNotIn("token_masked", token_entry,
+                           "List response should not contain 'token_masked' field")
+            self.assertNotIn("token_hash", token_entry,
+                           "List response should not contain 'token_hash' field")
+            self.assertNotIn("agent_token", token_entry,
+                           "List response should not contain 'agent_token' field")
+            
+            # Verify only metadata is present
+            self.assertIn("token_id", token_entry)
+            self.assertIn("description", token_entry)
+            self.assertIn("created_at", token_entry)
+            self.assertIn("token_type", token_entry)
+
+    def test_token_hash_stored_securely(self):
+        """Verify tokens are stored as hashes, not plaintext"""
+        # Create a token
+        response = self.client.post(
+            "/api/v1/agents/token",
+            json={"description": "Hash Storage Test"},
+        )
+        token_data = response.json()
+        token_str = token_data["token"]
+        token_id = token_data["token_id"]
+        
+        # Verify token is hashed in database
+        with closing(sqlite3.connect(auth_service.database_path)) as connection:
+            row = connection.execute(
+                "SELECT token_hash FROM agent_credentials WHERE id = ?",
+                (token_id,),
+            ).fetchone()
+        
+        stored_hash = row[0] if row else None
+        self.assertIsNotNone(stored_hash, "Token should be stored in database")
+        
+        # Hash should NOT equal plaintext token
+        self.assertNotEqual(stored_hash, token_str,
+                          "Token should be hashed, not stored as plaintext")
+        
+        # Hash should be deterministic
+        expected_hash = AgentService._token_key(token_str)
+        self.assertEqual(stored_hash, expected_hash,
+                        "Stored hash should match computed hash")
+
+    def test_masked_token_format_variations(self):
+        """Test masked token format for different token lengths"""
+        for _ in range(2):
+            response = self.client.post(
+                "/api/v1/agents/token",
+                json={"description": "Format Test"},
+            )
+            data = response.json()
+            masked = data["token_masked"]
+            
+            # Verify masked token has ellipsis
+            self.assertIn("...", masked)
+            # Verify first 8 and last 8 chars are preserved
+            self.assertEqual(masked[:8], data["token"][:8])
+            self.assertEqual(masked[-8:], data["token"][-8:])
+
+    def test_token_exposure_in_error_messages(self):
+        """Verify tokens are not exposed in error responses"""
+        import json
+        # Try to enroll with invalid token
+        response = self.client.post(
+            "/api/v1/agents/enroll",
+            json={
+                "bootstrap_token": "sysmon_tok_invalidddddddddddddddddd",
+                "hostname": "testhost",
+                "operating_system": "Windows 10",
+                "mac_address": "00:00:00:00:00:00",
+            },
+        )
+        
+        # Should fail
+        self.assertNotEqual(response.status_code, 200)
+        
+        # Error message should not expose the invalid token
+        error_data = response.json()
+        error_text = json.dumps(error_data)
+        self.assertNotIn("invalidddddddddddddddddd", error_text,
+                        "Error responses should not expose token values")
 
 
 if __name__ == "__main__":
