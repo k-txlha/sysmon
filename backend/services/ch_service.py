@@ -165,7 +165,11 @@ class ClickHouseQueryService:
                     "rule_name": row[1],
                     "severity": row[2],
                     "agent_id": row[3],
-                    "triggered_at": row[4].isoformat() if hasattr(row[4], "isoformat") else str(row[4]),
+                    "triggered_at": (
+                        row[4].isoformat()
+                        if hasattr(row[4], "isoformat")
+                        else str(row[4])
+                    ),
                     "message": row[5],
                     "context": parsed_ctx,
                     "resolved": bool(row[7]),
@@ -208,7 +212,9 @@ class ClickHouseQueryService:
             "rule_name": row[1],
             "severity": row[2],
             "agent_id": row[3],
-            "triggered_at": row[4].isoformat() if hasattr(row[4], "isoformat") else str(row[4]),
+            "triggered_at": (
+                row[4].isoformat() if hasattr(row[4], "isoformat") else str(row[4])
+            ),
             "message": row[5],
             "context": parsed_ctx,
             "resolved": bool(row[7]),
@@ -303,7 +309,9 @@ class ClickHouseQueryService:
         timeline_res = client.query(timeline_query)
         stats["timeline_24h"] = [
             {
-                "hour": row[0].isoformat() if hasattr(row[0], "isoformat") else str(row[0]),
+                "hour": (
+                    row[0].isoformat() if hasattr(row[0], "isoformat") else str(row[0])
+                ),
                 "count": row[1],
                 "critical": row[2],
             }
@@ -346,7 +354,11 @@ class ClickHouseQueryService:
 
         for row in result.result_rows:
             last_seen_dt = row[10]
-            if last_seen_dt and hasattr(last_seen_dt, "tzinfo") and last_seen_dt.tzinfo is None:
+            if (
+                last_seen_dt
+                and hasattr(last_seen_dt, "tzinfo")
+                and last_seen_dt.tzinfo is None
+            ):
                 last_seen_dt = last_seen_dt.replace(tzinfo=timezone.utc)
 
             is_online = False
@@ -379,7 +391,9 @@ class ClickHouseQueryService:
                 return d
         return None
 
-    def get_device_history(self, agent_id: str, limit: int = 50) -> List[Dict[str, Any]]:
+    def get_device_history(
+        self, agent_id: str, limit: int = 50
+    ) -> List[Dict[str, Any]]:
         """Fetches historical device snapshot records for an agent."""
         client = self._ensure_client()
         query = """
@@ -413,7 +427,11 @@ class ClickHouseQueryService:
                     "operating_system_name": row[6],
                     "operating_system_version": row[7],
                     "machine_architecture": row[8],
-                    "updated_at": row[9].isoformat() if hasattr(row[9], "isoformat") else str(row[9]),
+                    "updated_at": (
+                        row[9].isoformat()
+                        if hasattr(row[9], "isoformat")
+                        else str(row[9])
+                    ),
                 }
             )
         return history
@@ -442,7 +460,11 @@ class ClickHouseQueryService:
                 row = res.result_rows[0]
                 return {
                     "agent_id": row[0],
-                    "timestamp": row[1].isoformat() if hasattr(row[1], "isoformat") else str(row[1]),
+                    "timestamp": (
+                        row[1].isoformat()
+                        if hasattr(row[1], "isoformat")
+                        else str(row[1])
+                    ),
                     "cpu_percent": row[2],
                     "memory_rss_mb": row[3],
                     "queue_depth": row[4],
@@ -463,7 +485,9 @@ class ClickHouseQueryService:
 
         os_counts: Dict[str, int] = {}
         for d in devices:
-            os_name = d.get("operating_system_name") or d.get("operating_system") or "Unknown"
+            os_name = (
+                d.get("operating_system_name") or d.get("operating_system") or "Unknown"
+            )
             os_counts[os_name] = os_counts.get(os_name, 0) + 1
 
         return {
@@ -553,7 +577,11 @@ class ClickHouseQueryService:
             items.append(
                 {
                     "agent_id": row[0],
-                    "timestamp": row[1].isoformat() if hasattr(row[1], "isoformat") else str(row[1]),
+                    "timestamp": (
+                        row[1].isoformat()
+                        if hasattr(row[1], "isoformat")
+                        else str(row[1])
+                    ),
                     "event_id": row[2],
                     "status": row[3],
                     "username": row[4],
